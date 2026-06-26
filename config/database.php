@@ -1,16 +1,22 @@
 <?php
-
-class Database
+class Database 
 {
-    private string $host = "localhost";
-    private string $dbName = "rest_apidb";
-    private string $username = "root";
-    private string $password = "";
+    private string $host;
+    private string $dbName;
+    private string $username;
+    private string $password;
 
-    public function connect(): PDO
+    public function __construct()
+    {
+        $this->host = $_ENV['DB_HOST'] ?? "localhost";
+        $this->dbName = $_ENV['DB_NAME'] ?? "rest_apidb";
+        $this->username = $_ENV['DB_USERNAME'] ?? "root";
+        $this->password = $_ENV['DB_PASS'] ?? "";
+    }
+
+    public function connection(): PDO
     {
         try {
-
             $pdo = new PDO(
                 "mysql:host={$this->host};dbname={$this->dbName};charset=utf8mb4",
                 $this->username,
@@ -27,11 +33,12 @@ class Database
                 PDO::FETCH_ASSOC
             );
 
-            return $pdo;
+                return $pdo;
 
         } catch (PDOException $e) {
-
-            die("Database Error : " . $e->getMessage());
+            error_log("Database Connection Error : " . $e->getMessage());
+            throw new Exception("Could not connect to the database. Please try again later.");
         }
     }
+
 }

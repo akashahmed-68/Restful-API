@@ -5,7 +5,7 @@ header('Content-Type: application/json');
 require_once '../config/database.php';
 require_once '../model/user.php';
 
-$db = (new Database())->connect();
+$db = (new Database())->connection();
 
 $user = new User($db);
 
