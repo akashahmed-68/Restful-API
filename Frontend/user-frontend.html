@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>User Manager</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 700px; margin: 40px auto; }
+  form { display: flex; gap: 10px; margin-bottom: 20px; }
+  input { flex: 1; padding: 8px; }
+  button { padding: 8px 14px; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+  th { background: #f4f4f4; }
+  .actions button { margin-right: 5px; }
+  #msg { margin: 10px 0; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h2>User Manager</h2>
+
+<!-- Create / Edit form -->
+<form id="userForm">
+  <input type="hidden" id="userId">
+  <input type="text" id="name" placeholder="Name" required>
+  <input type="email" id="email" placeholder="Email" required>
+  <button type="submit" id="submitBtn">Add</button>
+  <button type="button" id="cancelBtn" style="display:none;">Cancel</button>
+</form>
+
+<div id="msg"></div>
+
+<!-- List table -->
+<table>
+  <thead>
+    <tr><th>ID</th><th>Name</th><th>Email</th><th>Actions</th></tr>
+  </thead>
+  <tbody id="userTableBody"></tbody>
+</table>
+
+<script>
+// Change this to wherever your api.php lives
+const API_URL = '../api/users.php'; // e.g. http://localhost/project/api/users.php
+
+const form = document.getElementById('userForm');
+const nameInput = document.getElementById('name');
+const emailInput = document.getElementById('email');
+const userIdInput = document.getElementById('userId');
+const submitBtn = document.getElementById('submitBtn');
+const cancelBtn = document.getElementById('cancelBtn');
+const tableBody = document.getElementById('userTableBody');
+const msg = document.getElementById('msg');
+
+// ---- Helpers ----
+function showMessage(text, isError = false) {
+  msg.textContent = text;
+  msg.style.color = isError ? 'red' : 'green';
+  setTimeout(() => { msg.textContent = ''; }, 3000);
+}
+
+function resetForm() {
+  userIdInput.value = '';
+  nameInput.value = '';
+  emailInput.value = '';
+  submitBtn.textContent = 'Add';
+  cancelBtn.style.display = 'none';
+}
+
+// ---- Load & render users (GET) ----
+async function loadUsers() {
+  try {
+    const res = await fetch(API_URL);
+    const result = await res.json();
+
+    if (!result.success) {
+      showMessage(result.message || 'Failed to load users', true);
+      return;
+    }
+
+    tableBody.innerHTML = '';
+    result.data.forEach(user => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${user.id}</td>
+        <td>${escapeHtml(user.name)}</td>
+        <td>${escapeHtml(user.email)}</td>
+        <td class="actions">
+          <button onclick="editUser(${user.id}, '${escapeAttr(user.name)}', '${escapeAttr(user.email)}')">Edit</button>
+          <button onclick="deleteUser(${user.id})">Delete</button>
+        </td>
+      `;
+      tableBody.appendChild(row);
+    });
+  } catch (err) {
+    showMessage('Network error while loading users', true);
+    console.error(err);
+  }
+}
+
+// ---- Create or Update (POST / PUT) ----
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const id = userIdInput.value;
+  const payload = {
+    name: nameInput.value.trim(),
+    email: emailInput.value.trim()
+  };
+
+  const url = id ? `${API_URL}?id=${id}` : API_URL;
+  const method = id ? 'PUT' : 'POST';
+
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json();
+
+    if (!result.success) {
+      showMessage(result.message || 'Something went wrong', true);
+      return;
+    }
+
+    showMessage(result.message);
+    resetForm();
+    loadUsers();
+  } catch (err) {
+    showMessage('Network error while saving user', true);
+    console.error(err);
+  }
+});
+
+// ---- Edit (fills form, switches to PUT mode) ----
+function editUser(id, name, email) {
+  userIdInput.value = id;
+  nameInput.value = name;
+  emailInput.value = email;
+  submitBtn.textContent = 'Update';
+  cancelBtn.style.display = 'inline-block';
+}
+
+cancelBtn.addEventListener('click', resetForm);
+
+// ---- Delete (DELETE) ----
+async function deleteUser(id) {
+  if (!confirm('Delete this user?')) return;
+
+  try {
+    const res = await fetch(`${API_URL}?id=${id}`, { method: 'DELETE' });
+    const result = await res.json();
+
+    if (!result.success) {
+      showMessage(result.message || 'Failed to delete user', true);
+      return;
+    }
+
+    showMessage(result.message);
+    loadUsers();
+  } catch (err) {
+    showMessage('Network error while deleting user', true);
+    console.error(err);
+  }
+}
+
+// ---- Tiny XSS guard for rendering ----
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/'/g, "\\'");
+}
+
+// Initial load
+loadUsers();
+</script>
+
+</body>
+</html>
